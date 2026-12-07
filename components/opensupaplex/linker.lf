@@ -1,0 +1,33 @@
+# The game keeps its level, sprite and menu state in static arrays. They go
+# to PSRAM with the game's other data without start values, so internal RAM
+# stays free for ESP-IDF and the panel driver.
+# Needs CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y.
+#
+# ESP-IDF's own extram_bss scheme lives in esp_wifi's linker.lf, which is only
+# part of the build when Wi-Fi is, so this component brings its own.
+#
+# The port's own files keep their static data in internal RAM: the audio
+# blocks, the display state, the 320x200 picture the game draws into, the
+# input state, the log and the crash record. A name here is the name of a
+# source file without its ending, and stands for that one file only.
+
+[scheme:sp_extram_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:opensupaplex]
+archive: libopensupaplex.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (sp_extram_bss)
+        audio_out (default)
+        crashlog (default)
+        display (default)
+        sdlog (default)
+        sp_audio (default)
+        sp_input (default)
+        sp_system (default)
+        sp_tanmatsu (default)
+        sp_video (default)
+        usb_mouse (default)
