@@ -20,6 +20,7 @@
 #include "audio_out.h"
 #include "bsp/device.h"
 #include "crashlog.h"
+#include "display.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -159,6 +160,14 @@ void sp_tanmatsu_quit(void) {
         }
     }
     ESP_LOGI(TAG, "Quitting to the launcher");
+    // A restart while the PPA writes a picture or I2S plays a block can
+    // leave the badge on a light-blue screen instead of the launcher
+    // (tanmatsu-scummvm). Stop the sound and let the last picture finish
+    // first, but do not wait for ever: a game that hangs must still go.
+    audio_out_stop();
+    if (!display_present_wait_ms(500)) {
+        ESP_LOGW(TAG, "The last picture did not finish in 500 ms");
+    }
     fflush(stdout);
     fflush(stderr);
     fsync(fileno(stdout));
@@ -250,7 +259,7 @@ __attribute__((noreturn)) void __wrap_exit(int status) {
         fflush(stderr);
         sdlog_flush();
         // Let the picture that is on its way to the panel get there first.
-        vTaskDelay(pdMS_TO_TICKS(100));
+        display_present_wait_ms(500);
         // show_error waits for a key itself.
         sp_input_stop();
         show_error(error_text);

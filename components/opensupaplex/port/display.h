@@ -41,6 +41,10 @@ void display_present_async(const uint16_t* picture);
 /// Wait until the picture from display_present_async() is on the panel.
 void display_present_wait(void);
 
+/// The same, but waits at most `ms` milliseconds (UINT32_MAX: for ever).
+/// False when the picture was not done in time.
+bool display_present_wait_ms(uint32_t ms);
+
 #ifdef __cplusplus
 }
 #endif

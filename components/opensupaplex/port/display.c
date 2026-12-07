@@ -405,10 +405,19 @@ void display_present_async(const uint16_t* picture) {
 }
 
 void display_present_wait(void) {
-    if (present_idle != NULL) {
-        xSemaphoreTake(present_idle, portMAX_DELAY);
-        xSemaphoreGive(present_idle);
+    display_present_wait_ms(UINT32_MAX);
+}
+
+bool display_present_wait_ms(uint32_t ms) {
+    if (present_idle == NULL) {
+        return true;
     }
+    const TickType_t ticks = ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(ms);
+    if (xSemaphoreTake(present_idle, ticks) != pdTRUE) {
+        return false;
+    }
+    xSemaphoreGive(present_idle);
+    return true;
 }
 
 void display_present(const uint16_t* picture) {
