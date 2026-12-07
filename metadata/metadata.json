@@ -1,6 +1,6 @@
 {
   "name": "Supaplex",
-  "description": "Supaplex (1991) on OpenSupaplex with music and sound. The freeware game data goes in /supaplex on the SD card - make install-data copies it from the OpenSupaplex resources folder. Play with the arrow keys and space. Arrows and the left and right space bars work the menu pointer. A USB mouse works too.",
+  "description": "Supaplex (1991) on OpenSupaplex with music and sound. Put the freeware game data from the OpenSupaplex resources folder in /supaplex on the SD card. Arrows and space to play. Arrows and the left and right space bars or a USB mouse for the menus.",
   "repository_url": "https://github.com/annejan/tanmatsu-supaplex",
   "categories": [
     "games"
