@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "audio_out.h"
@@ -271,30 +272,65 @@ __attribute__((noreturn)) void __wrap_exit(int status) {
 
 // ESP-IDF has no working directory, and the game opens everything by
 // relative paths: "LEVELS.DAT", "audio/music-adlib.xm", "SUPAPLEX.CFG".
-// This wrapper (-Wl,--wrap=fopen) puts SP_DATA_DIR in front of a relative
-// path. Absolute paths pass unchanged. A backslash becomes a slash. fopen()
-// is the only file call of upstream's code (file.c, lib/ini/ini.c).
+// This wrapper (-Wl,--wrap=fopen) gives a relative path a folder:
+//  - to write: SP_DATA_DIR;
+//  - to read: SP_DATA_DIR, and SP_BUNDLE_DIR when the file is not there.
+//    So the player's own files (settings, saved games, other levels) come
+//    first, and the data of the app repository package fills in the rest.
+// Absolute paths pass unchanged. A backslash becomes a slash. fopen() is the
+// only file call of upstream's code (file.c, lib/ini/ini.c).
 
 #define PATH_SIZE 256
 
 FILE* __real_fopen(const char* path, const char* mode);
-FILE* __wrap_fopen(const char* path, const char* mode) {
-    if (path == NULL || path[0] == '/') {
-        return __real_fopen(path, mode);
-    }
+
+// Puts `dir` in front of `path`. False when it does not fit.
+static bool make_path(char* buf, size_t size, const char* dir, const char* path) {
     while (path[0] == '.' && (path[1] == '/' || path[1] == '\\')) {
         path += 2;
     }
-    char buf[PATH_SIZE];
-    int  n = snprintf(buf, sizeof(buf), SP_DATA_DIR "/%s", path);
-    if (n >= (int)sizeof(buf)) {
+    int n = snprintf(buf, size, "%s/%s", dir, path);
+    if (n < 0 || n >= (int)size) {
         errno = ENAMETOOLONG;
-        return NULL;
+        return false;
     }
     for (int i = 0; i < n; i++) {
         if (buf[i] == '\\') {
             buf[i] = '/';
         }
     }
+    return true;
+}
+
+FILE* __wrap_fopen(const char* path, const char* mode) {
+    if (path == NULL || mode == NULL || path[0] == '/') {
+        return __real_fopen(path, mode);
+    }
+    char buf[PATH_SIZE];
+    if (!make_path(buf, sizeof(buf), SP_DATA_DIR, path)) {
+        return NULL;
+    }
+    FILE* f = __real_fopen(buf, mode);
+    const bool read_only = mode[0] == 'r' && strchr(mode, '+') == NULL;
+    if (f != NULL || !read_only || errno != ENOENT) {
+        return f;
+    }
+    if (!make_path(buf, sizeof(buf), SP_BUNDLE_DIR, path)) {
+        return NULL;
+    }
+    // Sets errno to ENOENT again when the file is not there either: that is
+    // how readConfig() knows there are no settings yet.
     return __real_fopen(buf, mode);
+}
+
+bool sp_tanmatsu_have_file(const char* name) {
+    static const char* const dirs[] = {SP_DATA_DIR, SP_BUNDLE_DIR};
+    for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+        char        buf[PATH_SIZE];
+        struct stat st;
+        if (make_path(buf, sizeof(buf), dirs[i], name) && stat(buf, &st) == 0 && !S_ISDIR(st.st_mode)) {
+            return true;
+        }
+    }
+    return false;
 }

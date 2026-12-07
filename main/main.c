@@ -120,11 +120,6 @@ static esp_err_t mount_sd_card(void) {
     return err;
 }
 
-static bool file_exists(const char* path) {
-    struct stat st;
-    return stat(path, &st) == 0 && !S_ISDIR(st.st_mode);
-}
-
 // The files the game cannot start without.
 static const char* const needed_files[] = {
     "LEVELS.DAT", "LEVEL.LST",  "GFX.DAT",    "MOVING.DAT", "FIXED.DAT",    "PANEL.DAT",    "MENU.DAT",     "BACK.DAT",
@@ -165,7 +160,7 @@ void app_main(void) {
     }
 
     if (mount_sd_card() != ESP_OK) {
-        fatal_message("No SD card found.\n\nPut the Supaplex game data in the\nfolder " SP_FOLDER " on the SD card.");
+        fatal_message("No SD card found.\n\nSupaplex keeps its game data, settings\nand saved games on the SD card.");
         return;
     }
 
@@ -203,15 +198,15 @@ void app_main(void) {
     }
 
     for (size_t i = 0; i < sizeof(needed_files) / sizeof(needed_files[0]); i++) {
-        char path[64];
-        snprintf(path, sizeof(path), SP_DATA_DIR "/%s", needed_files[i]);
-        if (!file_exists(path)) {
-            ESP_LOGE(TAG, "Missing: %s", path);
-            static char message[200];
+        if (!sp_tanmatsu_have_file(needed_files[i])) {
+            ESP_LOGE(TAG, "Missing: %s (not in %s or %s)", needed_files[i], SP_DATA_DIR, SP_BUNDLE_DIR);
+            static char message[300];
             snprintf(message, sizeof(message),
                      "Game data not found: %s is missing.\n\n"
-                     "Copy the files of OpenSupaplex's\n"
-                     "resources folder to " SP_FOLDER "\non the SD card (make install-data).",
+                     "Install Supaplex from the app repository\n"
+                     "onto the SD card: that brings the data.\n"
+                     "Or copy the files of OpenSupaplex's\n"
+                     "resources folder to " SP_FOLDER " on the card.",
                      needed_files[i]);
             fatal_message(message);
             return;

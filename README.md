@@ -12,20 +12,29 @@ upstream's XM files and plays through [libxmp](https://github.com/libxmp/libxmp)
 
 ## Game data
 
-The app does not contain game data. The data of Supaplex is freeware, and
-OpenSupaplex has it in its `resources` folder. Put it in `/supaplex` on the
-SD card:
+The data of Supaplex is freeware, and OpenSupaplex has it in its `resources`
+folder. The app binary does not contain it, but the app repository package
+brings it along: install Supaplex from the launcher onto the SD card, and the
+launcher puts the data in `/sd/apps/com.annejan.supaplex`. The package is
+8.8 MB, too large for the internal storage, so it installs to the SD card
+only.
+
+The game reads its data from `/supaplex` on the SD card first, and then from
+the app's folder. So you can also put the data in `/supaplex` yourself, with a
+card reader or with badgelink:
 
 ```
-make install-data DEVICE=tanmatsu
+make install-data DEVICE=tanmatsu     # to /sd/supaplex
+make install-bundle DEVICE=tanmatsu   # to /sd/apps/com.annejan.supaplex, as the launcher does
 ```
-
-This uses badgelink to copy the `.DAT`, `.BIN`, level and `audio/` files from
-`components/opensupaplex/open-supaplex/resources` to the card. You can also
-copy the folder's contents to `/supaplex` on the card with a card reader.
 
 The game writes its settings (`SUPAPLEX.CFG`, `ADVANCED.CFG`), its players
-(`PLAYER.LST`), its hall of fame and its saved game to the same folder.
+(`PLAYER.LST`), its hall of fame and its saved game to `/supaplex`. The
+launcher empties the app's folder when it updates the app, so nothing is kept
+there.
+
+`python3 tools/bundle.py <app folder>` writes the asset list into
+`metadata/metadata.json` and copies the data into an app repository checkout.
 
 ## Keys
 

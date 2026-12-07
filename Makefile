@@ -83,27 +83,42 @@ run:
 	cd badgelink/tools; ./badgelink.sh start $(APP_SLUG)
 
 # The game data: the original Supaplex files, released as freeware, which
-# OpenSupaplex keeps in its resources folder. They go to /supaplex on the SD
-# card; settings, players and saved games are written there too.
+# OpenSupaplex keeps in its resources folder. The game reads them from
+# /supaplex on the SD card, and from the app's folder on the card when the
+# launcher installed the app repository package there (tools/bundle.py).
+# Settings, players and saved games always go to /supaplex.
+#   make install-data     copies the data to /sd/supaplex
+#   make install-bundle   copies it to /sd/apps/$(APP_SLUG), as the launcher does
 # "fs mkdir" on a folder that exists makes badgelink wait for a time-out:
 # look first.
 DATA_SRC ?= components/opensupaplex/open-supaplex/resources
 SD_DATA_DIR ?= /sd/supaplex
+SD_BUNDLE_DIR ?= /sd/apps/$(APP_SLUG)
 DATA_FILES := $(sort $(notdir $(wildcard $(DATA_SRC)/*.DAT $(DATA_SRC)/*.BIN $(DATA_SRC)/LEVEL.LST $(DATA_SRC)/LEVELS.D?? $(DATA_SRC)/LEVEL.L??)))
 AUDIO_FILES := $(sort $(notdir $(wildcard $(DATA_SRC)/audio/*)))
 
-.PHONY: install-data
-install-data:
+# $(call upload_data,<folder on the badge>)
+define upload_data
 	cd badgelink/tools; \
-	for dir in $(SD_DATA_DIR) $(SD_DATA_DIR)/audio; do \
+	for dir in $(1) $(1)/audio; do \
 		./badgelink.sh fs stat $$dir > /dev/null 2>&1 || ./badgelink.sh fs mkdir $$dir; \
 	done; \
 	for f in $(DATA_FILES); do \
-		./badgelink.sh fs upload $(SD_DATA_DIR)/$$f ../../$(DATA_SRC)/$$f || exit 1; \
+		./badgelink.sh fs upload $(1)/$$f ../../$(DATA_SRC)/$$f || exit 1; \
 	done; \
 	for f in $(AUDIO_FILES); do \
-		./badgelink.sh fs upload $(SD_DATA_DIR)/audio/$$f ../../$(DATA_SRC)/audio/$$f || exit 1; \
+		./badgelink.sh fs upload $(1)/audio/$$f ../../$(DATA_SRC)/audio/$$f || exit 1; \
 	done
+endef
+
+.PHONY: install-data
+install-data:
+	$(call upload_data,$(SD_DATA_DIR))
+
+.PHONY: install-bundle
+install-bundle:
+	cd badgelink/tools; ./badgelink.sh fs stat /sd/apps > /dev/null 2>&1 || ./badgelink.sh fs mkdir /sd/apps
+	$(call upload_data,$(SD_BUNDLE_DIR))
 
 # Preparation
 
